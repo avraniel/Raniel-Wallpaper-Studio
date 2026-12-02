@@ -1,0 +1,49 @@
+# Raniel Wallpaper Studio
+
+Raniel Wallpaper Studio is a Windows 11 Wallhaven downloader, wallpaper library, and picker with ten layouts, three themes and a live Picker Studio. It uses Python 3.13, PySide6 and Qt Quick. Start it with an existing folder of JPG, PNG or BMP wallpapers. The library indexes watched folders and their subfolders in place. It keeps wallpaper metadata and preferences in a local SQLite database.
+
+## Run from source
+
+From PowerShell:
+
+```powershell
+Set-Location C:\Projects\wallpaper\Raniel-Wallpaper-Studio
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+.\.venv\Scripts\python.exe .\run_studio.py --folder "$env:USERPROFILE\Pictures"
+```
+
+If the Python launcher does not list 3.13, pass your installed interpreter:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -Python "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe"
+```
+
+- **Ctrl+Alt+W** toggles the picker anywhere in the current Windows session.
+- **Left / Right** or the mouse wheel navigates. Click a slice to select it.
+- **Enter** or double-click applies the selection and returns the app to the tray. **R** selects a random entry.
+- **Escape** hides the picker. **F2** opens Picker Studio, even with the toolbar hidden.
+- **Ctrl+L** opens the Library from the picker. **Ctrl+F** opens wallpaper search. **F** toggles the selected wallpaper’s favorite flag. Use the search bar to show favorites only.
+- Use the toolbar to select an individual display or all displays. The picker itself opens on the monitor under the pointer.
+- Use the tray menu to reopen the picker, open Picker Studio, or exit. For background launch during testing, add `--background`.
+
+In Dynamic Island, drag the grip to move the pill. Picker Studio → Controls can lock its position.
+
+In Picker Studio, select a layout card and try it in the live preview above the panel. **Appearance** controls the theme, accent, glass, glow and optional wallpaper blur. **Controls** includes display targeting, motion, and the global hotkey. **Presets** saves named configurations and imports or exports versioned JSON.
+
+Windows stores settings, cached previews and the rotating diagnostic log in Qt's per-user local application data location, normally `%LOCALAPPDATA%\Raniel\Raniel Wallpaper Studio`.
+
+## Download from Wallhaven
+
+1. Open **Discover**, enter a keyword, and click **Search**. The default purity is SFW.
+2. Click **Download** on a result, or select several results and click **Queue selected**.
+3. Watch the progress bar at the bottom of Studio, or open **Downloads** to cancel or retry a transfer. The tray notification summarizes the queue when it finishes. Finished downloads are indexed into the shared library and picker.
+4. Open **Settings** to choose a download folder, change batch and file limits, or enable optional daily downloads. The default folder is `Pictures\Raniel Wallpapers`. Daily downloads run while Studio is open, including in the tray, and use SFW searches. An API key is optional for SFW searches.
+
+## Build
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -DistPath 'dist\phase4-progress'
+.\dist\phase4-progress\RanielWallpaperStudio\RanielWallpaperStudio.exe --discover
+```
+
+Keep the entire executable directory together. Use `--discover` for Wallhaven, `--library` for the library, or launch without arguments for the picker. Each is also available from the tray. Imported folders and Phase 2 favorites carry forward. See [TESTING.md](TESTING.md) for phase checks and [PROJECT_PLAN.md](PROJECT_PLAN.md) for the phase gates.
