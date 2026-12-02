@@ -1,4 +1,16 @@
+<div align="center">
+
 # Raniel Wallpaper Studio
+
+**Discover. Collect. Switch. Make your desktop your own.**
+
+![Platform](https://img.shields.io/badge/Platform-Windows%2011-2563EB?style=for-the-badge) ![Technology](https://img.shields.io/badge/Technology-PySide6-E63946?style=for-the-badge)
+
+[Releases](https://github.com/avraniel/Raniel-Wallpaper-Studio/releases) · [Issues](https://github.com/avraniel/Raniel-Wallpaper-Studio/issues)
+
+</div>
+
+---
 
 Raniel Wallpaper Studio is a Windows 11 Wallhaven downloader, wallpaper library, and picker with ten layouts, three themes and a live Picker Studio. It uses Python 3.13, PySide6 and Qt Quick. Start it with an existing folder of JPG, PNG or BMP wallpapers. The library indexes watched folders and their subfolders in place. It keeps wallpaper metadata and preferences in a local SQLite database.
 
@@ -7,7 +19,8 @@ Raniel Wallpaper Studio is a Windows 11 Wallhaven downloader, wallpaper library,
 From PowerShell:
 
 ```powershell
-Set-Location C:\Projects\wallpaper\Raniel-Wallpaper-Studio
+git clone https://github.com/avraniel/Raniel-Wallpaper-Studio.git
+Set-Location Raniel-Wallpaper-Studio
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 .\.venv\Scripts\python.exe .\run_studio.py --folder "$env:USERPROFILE\Pictures"
 ```
