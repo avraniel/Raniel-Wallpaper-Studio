@@ -1,0 +1,315 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+Window {
+    id: picker
+    required property var studio
+    color: "transparent"
+    title: "Raniel Wallpaper Studio"
+    flags: Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint
+    onClosing: function(event) { event.accepted = false; hide() }
+
+    property bool configuring: false
+    property bool filtering: false
+    property bool islandRoomy: false
+    readonly property bool islandNeedsRoom: deck.mode === "island" &&
+        (!deck.collapsedIsland || filtering || !studio.count || studio.message.length > 0)
+
+    onIslandNeedsRoomChanged: {
+        if (islandNeedsRoom) {
+            islandShrink.stop()
+            islandRoomy = true
+            studio.resizePicker()
+        } else {
+            islandShrink.restart()
+        }
+    }
+
+    Timer {
+        id: islandShrink
+        interval: studio.options.reduced ? 1 : studio.options.duration
+        onTriggered: {
+            picker.islandRoomy = false
+            if (deck.mode === "island") studio.resizePicker()
+        }
+    }
+    readonly property bool compact: width < 690
+    readonly property bool cyberpunk: studio.options.theme === "cyberpunk"
+    readonly property bool filtersVisible: filterBar.visible
+    readonly property color ink: "#fff3f5"
+    readonly property color muted: "#dccedc"
+    property color accent: studio.accent
+    property color glowTint: studio.glowColor
+    readonly property color edge: Qt.tint("#493643", Qt.rgba(accent.r, accent.g, accent.b, .35))
+    readonly property color surface: cyberpunk && studio.options.purple ? "#1c1228" :
+        Qt.tint("#180f19", Qt.rgba(accent.r, accent.g, accent.b, .055))
+    readonly property color glass: Qt.rgba(surface.r, surface.g, surface.b, studio.options.solid ? 1 : studio.options.glass)
+    onConfiguringChanged: studio.resizePicker()
+    Behavior on accent {
+        enabled: !studio.options.reduced
+        ColorAnimation { duration: 230 }
+    }
+    Behavior on glowTint {
+        enabled: !studio.options.reduced
+        ColorAnimation { duration: 230 }
+    }
+
+    component Action: Button {
+        id: action
+        font.pixelSize: 13
+        padding: 9
+        horizontalPadding: 13
+        contentItem: Text {
+            text: action.text
+            color: action.enabled ? picker.ink : picker.muted
+            font: action.font
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: picker.cyberpunk ? 3 : 8
+            color: action.down ? Qt.darker(picker.accent, 3.2) : action.hovered ? Qt.lighter(picker.surface, 2.4) : Qt.lighter(picker.surface, 1.6)
+            border.color: action.activeFocus ? picker.accent : picker.edge
+        }
+    }
+
+    onVisibleChanged: {
+        if (visible) deck.forceActiveFocus()
+        else configuring = false
+    }
+
+    Shortcut { sequence: "Escape"; onActivated: picker.configuring ? picker.configuring = false : picker.hide() }
+    Shortcut { sequence: "F2"; onActivated: picker.configuring = !picker.configuring }
+    Shortcut { sequence: "Ctrl+L"; onActivated: studio.openLibrary() }
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: !picker.configuring
+        onActivated: { picker.filtering = true; search.forceActiveFocus() }
+    }
+
+    SliceDeck {
+        id: deck
+        objectName: "sliceDeck"
+        studio: picker.studio
+        anchors.fill: parent
+        anchors.topMargin: deck.mode === "cinema" && !picker.configuring ? 0 :
+            picker.configuring || (!deck.accordion && deck.mode !== "island") || picker.filtersVisible ?
+            (picker.filtersVisible ? filterBar.y + filterBar.height + 5 : bar.visible ? bar.y + bar.height + 5 : 6) : 20
+        anchors.bottomMargin: picker.configuring ? settings.height + 15 : 0
+        accent: picker.accent
+        glowTint: picker.glowTint
+        focus: true
+        Keys.onLeftPressed: move(-1)
+        Keys.onRightPressed: move(1)
+        Keys.onUpPressed: move(-rowStep)
+        Keys.onDownPressed: move(rowStep)
+        Keys.onReturnPressed: if (!picker.configuring) studio.apply(target)
+        Keys.onEnterPressed: if (!picker.configuring) studio.apply(target)
+        Keys.onPressed: function(event) {
+            switch (event.key) {
+            case Qt.Key_R: move(studio.randomOffset()); break
+            case Qt.Key_F: studio.toggleFavorite(); break
+            case Qt.Key_F2: picker.configuring = !picker.configuring; break
+            case Qt.Key_Escape: if (picker.configuring) picker.configuring = false; else picker.hide(); break
+            default: return
+            }
+            event.accepted = true
+        }
+        onSelectionMoved: function(position) { studio.select(position) }
+        onApplyRequested: if (!picker.configuring) studio.apply(target)
+    }
+
+    Rectangle {
+        id: bar
+        visible: picker.configuring || (!deck.collapsedIsland && studio.options.toolbar) ||
+            (!studio.count && !studio.query && !studio.favoritesOnly) || studio.message.length > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 11
+        width: Math.min(parent.width - 22, 764)
+        height: 66
+        radius: picker.cyberpunk ? 6 : 18
+        color: picker.glass
+        border.color: picker.edge
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 15
+            anchors.rightMargin: 12
+            spacing: 8
+
+            Rectangle { width: 3; height: 29; radius: 2; color: picker.accent }
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                spacing: 3
+                Text {
+                    Layout.fillWidth: true
+                    text: studio.count ? studio.title : "Wallpaper Studio"
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    color: picker.ink
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: studio.message || (studio.count ? studio.ordinal + " / " + studio.count : (studio.library.folders.length ? "No wallpapers match the current filters" : "Import a wallpaper folder"))
+                    font.pixelSize: 11
+                    color: studio.message ? picker.accent : picker.muted
+                    elide: Text.ElideRight
+                }
+            }
+
+            Action { visible: !picker.compact; text: "‹"; Accessible.name: "Previous wallpaper"; onClicked: { deck.move(-1); deck.forceActiveFocus() } }
+            Action { visible: !picker.compact; text: "›"; Accessible.name: "Next wallpaper"; onClicked: { deck.move(1); deck.forceActiveFocus() } }
+            Action { visible: !picker.compact || !studio.count; text: "Library"; onClicked: studio.openLibrary() }
+            Action { visible: !picker.compact; text: "Filter"; onClicked: picker.filtering = !picker.filtering }
+            ComboBox {
+                id: monitors
+                Layout.preferredWidth: 165
+                Layout.preferredHeight: 36
+                visible: !picker.compact
+                Accessible.name: "Wallpaper display"
+                contentItem: Text {
+                    leftPadding: 10
+                    rightPadding: 23
+                    text: monitors.displayText
+                    color: picker.ink
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+                indicator: Text {
+                    x: monitors.width - width - 9
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "⌄"
+                    color: picker.muted
+                }
+                background: Rectangle {
+                    radius: 8
+                    color: monitors.down ? "#3d2630" : "#251b22"
+                    border.color: "#51353f"
+                }
+                model: studio.monitorLabels
+                currentIndex: studio.monitorIndex
+                onActivated: { studio.setMonitor(currentIndex); deck.forceActiveFocus() }
+                palette.base: "#231820"
+                palette.button: "#251b22"
+                palette.text: picker.ink
+                palette.buttonText: picker.ink
+                palette.highlight: "#6d2e43"
+            }
+            Action { text: "Studio"; onClicked: picker.configuring = !picker.configuring }
+            Action {
+                text: "Apply"
+                enabled: studio.count > 0 && !picker.configuring
+                background: Rectangle {
+                    radius: picker.cyberpunk ? 4 : 8
+                    color: Qt.darker(picker.glowTint, parent.down ? 1.75 : 1.4)
+                    border.color: picker.accent
+                }
+                onClicked: { studio.apply(deck.target); deck.forceActiveFocus() }
+            }
+        }
+    }
+
+    Rectangle {
+        id: filterBar
+        visible: picker.filtering || studio.options.layout === "grid"
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: bar.visible ? bar.y + bar.height + 6 : 12
+        width: Math.min(parent.width - 22, 764)
+        height: 42
+        color: picker.glass
+        border.color: picker.edge
+        radius: 12
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 9
+            anchors.rightMargin: 9
+            TextField {
+                id: search
+                Layout.fillWidth: true
+                color: picker.ink
+                placeholderText: "Search wallpapers"
+                placeholderTextColor: picker.muted
+                text: studio.query
+                selectByMouse: true
+                background: Rectangle { color: picker.surface; radius: 7; border.color: picker.edge }
+                onTextEdited: studio.setQuery(text)
+                onAccepted: deck.forceActiveFocus()
+            }
+            Action {
+                text: studio.favoritesOnly ? "Show all" : "Favorites"
+                onClicked: { studio.setFavoritesOnly(!studio.favoritesOnly); deck.forceActiveFocus() }
+            }
+            Action { text: "Refine"; onClicked: libraryFilters.open() }
+            Action {
+                text: studio.favorite ? "★" : "☆"
+                Accessible.name: studio.favorite ? "Remove favorite" : "Add favorite"
+                enabled: studio.count > 0
+                onClicked: { studio.toggleFavorite(); deck.forceActiveFocus() }
+            }
+        }
+    }
+
+    Popup {
+        id: libraryFilters
+        focus: true
+        x: Math.max(8, (picker.width - width) / 2)
+        y: filterBar.y + filterBar.height + 5
+        width: Math.min(315, picker.width - 16)
+        background: Rectangle { radius: 11; color: picker.surface; border.color: picker.edge }
+        palette.base: picker.surface
+        palette.button: Qt.lighter(picker.surface, 1.5)
+        palette.text: picker.ink
+        palette.highlight: Qt.darker(picker.accent, 3)
+        ColumnLayout {
+            anchors.fill: parent
+            ComboBox {
+                Layout.fillWidth: true
+                Accessible.name: "Collection filter"
+                model: ["Any collection"].concat(studio.library.collections)
+                currentIndex: studio.library.collections.indexOf(studio.collectionFilter) + 1
+                onActivated: studio.setLibraryFilters(currentIndex ? currentText : "", studio.colorFilter, studio.recentFilter)
+                palette.buttonText: picker.ink
+            }
+            ComboBox {
+                Layout.fillWidth: true
+                Accessible.name: "Dominant color filter"
+                model: ["Any color"].concat(studio.library.colors)
+                currentIndex: studio.colorFilter + 1
+                onActivated: studio.setLibraryFilters(studio.collectionFilter, currentIndex - 1, studio.recentFilter)
+                palette.buttonText: picker.ink
+            }
+            ComboBox {
+                Layout.fillWidth: true
+                Accessible.name: "Recent wallpapers filter"
+                model: ["Any date", "Recently added", "Recently used"]
+                currentIndex: ["", "added", "applied"].indexOf(studio.recentFilter)
+                onActivated: studio.setLibraryFilters(studio.collectionFilter, studio.colorFilter, ["", "added", "applied"][currentIndex])
+                palette.buttonText: picker.ink
+            }
+            Action { text: "Clear filters"; onClicked: { studio.setLibraryFilters("", -1, ""); libraryFilters.close() } }
+        }
+        onClosed: deck.forceActiveFocus()
+    }
+
+    PickerStudio {
+        id: settings
+        objectName: "geometrySettings"
+        studio: picker.studio
+        accent: picker.accent
+        surface: Qt.lighter(picker.surface, 1.13)
+        visible: picker.configuring
+        x: (picker.width - width) / 2
+        y: picker.height - height - 10
+        width: Math.min(965, picker.width - 20)
+        height: Math.min(362, Math.max(230, picker.height * .58))
+        onClosed: {
+            picker.configuring = false
+            deck.forceActiveFocus()
+        }
+    }
+}
