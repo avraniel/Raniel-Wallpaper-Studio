@@ -108,6 +108,7 @@ ApplicationWindow {
                 font.weight: Font.DemiBold
             }
             Copy { Layout.fillWidth: true; text: library.status; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+            Action { visible: studio.videoActive; text: "Stop video"; onClicked: studio.stopVideo() }
             Action { text: "Open picker"; onClicked: studio.show() }
             Action { visible: win.libraryPage || win.page === "home"; text: "Import folder"; emphasized: true; onClicked: library.chooseFolder() }
         }
@@ -179,7 +180,8 @@ ApplicationWindow {
                     Repeater {
                     model: [
                         { key: "home", label: "Home" }, { key: "discover", label: "Discover" },
-                        { key: "all", label: "Library" }, { key: "favorites", label: "Favorites" },
+                        { key: "all", label: "Library" }, { key: "videos", label: "Videos" },
+                        { key: "favorites", label: "Favorites" },
                         { key: "collections", label: "Collections" }, { key: "added", label: "Recently added" },
                         { key: "applied", label: "Recently used" }, { key: "duplicates", label: "Duplicates" },
                         { key: "missing", label: "Missing files" }, { key: "excluded", label: "Excluded" },
@@ -313,8 +315,8 @@ ApplicationWindow {
                             font.pixelSize: 12
                         }
                         Text {
-                            visible: !!card.model.favorite || !!card.model.hidden || card.model.copies > 1
-                            text: card.model.favorite ? "\u2605" : card.model.hidden ? "Excluded" : card.model.copies + " copies"
+                            visible: !!card.model.favorite || !!card.model.hidden || card.model.copies > 1 || card.model.video
+                            text: card.model.favorite ? "\u2605" : card.model.hidden ? "Excluded" : card.model.copies > 1 ? card.model.copies + " copies" : "Video"
                             color: win.accent
                             font.pixelSize: 11
                         }
@@ -431,6 +433,10 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             text: win.haveSelection ? win.itemDetails.width + " × " + win.itemDetails.height +
                                 " · " + win.fileSize(win.itemDetails.size) : ""
+                        }
+                        Copy {
+                            visible: win.haveSelection && !!win.itemDetails.video
+                            text: "Muted video loop"
                         }
                         Copy { text: win.haveSelection ? "Dominant color: " + library.colors[win.itemDetails.hue] : "" }
                         Copy {

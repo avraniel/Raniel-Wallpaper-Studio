@@ -91,6 +91,9 @@ def main():
     menu.addAction("Open Wallpaper Picker", studio.show)
     menu.addAction("Choose Wallpaper Folder", studio.chooseFolder)
     menu.addAction("Picker Studio", studio.openStudio)
+    stop_video = menu.addAction("Stop video wallpaper", studio.stopVideo)
+    stop_video.setVisible(False)
+    studio.videoChanged.connect(lambda: stop_video.setVisible(studio.videoActive))
     menu.addSeparator()
     menu.addAction("Exit", app.quit)
     tray.setContextMenu(menu)
@@ -129,4 +132,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 6 and sys.argv[1] == "--video-poster":
+        from studio.video_frames import poster_main
+
+        sys.exit(poster_main(sys.argv[2:]))
     sys.exit(main())

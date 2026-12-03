@@ -182,7 +182,7 @@ Window {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: studio.message || (studio.count ? studio.ordinal + " / " + studio.count : (studio.library.folders.length ? "No wallpapers match the current filters" : "Import a wallpaper folder"))
+                    text: studio.message || (studio.count ? (studio.selectedVideo ? "Video · " : "") + studio.ordinal + " / " + studio.count : (studio.library.folders.length ? "No wallpapers match the current filters" : "Import a wallpaper folder"))
                     font.pixelSize: 11
                     color: studio.message ? picker.accent : picker.muted
                     elide: Text.ElideRight

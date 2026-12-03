@@ -33,6 +33,10 @@ Catalog records identify original files by absolute path. Recursive scans compar
 
 The Library window uses a role-based virtualized gallery. The picker shares the same records, favorite flags, collection assignments, and recent application timestamps. It excludes missing and manually excluded items. The Library can display those records independently. Working image pixels come from the same lazy disk cache used by the picker. Clearing thumbnails leaves wallpaper originals and SQLite metadata in place.
 
+## Video wallpaper preview
+
+Local MP4 and WebM files share the image catalog and picker. A bounded subprocess decodes one frame for the disk-backed thumbnail cache. One Qt Multimedia player renders the active clip without audio on a single Windows display. Explorer layer discovery is compatibility-dependent. Studio attaches its own window behind icons and leaves the static wallpaper in place underneath. The fallback removes the video surface if that layer disappears. Fullscreen and battery checks pause decoding while leaving the last frame in place.
+
 ## Wallhaven downloader
 
 Discover sends explicit category and purity masks to the Wallhaven API. API credentials are stored with user-scoped Windows DPAPI and sent only in the API request header. Discover thumbnails use the CDN URLs supplied by Wallhaven. Full images transfer on a separate worker, validate their type and size, and are staged next to the destination before an atomic rename. The library indexes the resulting file through its existing watcher and scanner.

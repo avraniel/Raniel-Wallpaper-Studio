@@ -1,3 +1,16 @@
+# Video wallpaper preview
+
+Exit the old copy from the tray, then run:
+
+```powershell
+Set-Location C:\Projects\wallpaper\Raniel-Wallpaper-Studio
+.\dist\video-preview\RanielWallpaperStudio\RanielWallpaperStudio.exe --library --folder .\tests\fixtures
+```
+
+Open **Videos**, select an MP4 or WebM, and apply it. Confirm desktop icons stay visible and clickable, playback loops silently, and the picker closes after the first frame when applying from the picker. Try your own 1080p video for an ordinary playback test. Check fullscreen pause and resume on the same display and battery pause on a laptop. Use **Stop video wallpaper** to verify the static background returns. Try applying to a second display if available.
+
+The included tiny red MP4 and blue WebM are synthetic decoder fixtures. Tests exercise real thumbnail decoding and muted playback with a simulated desktop host. Actual Explorer placement, screen DPI behavior and GPU usage require interactive review.
+
 # Phase 4 verification
 
 Exit an older copy from the tray, then run:

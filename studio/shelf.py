@@ -11,9 +11,10 @@ from PySide6.QtWidgets import QFileDialog
 
 from studio.catalog import Catalog, COLORS
 from studio.recycle import is_windows_wallpaper, recycle_file
+from studio.video_frames import VIDEO_FORMATS
 
 ROLES = ("path", "name", "size", "width", "height", "hue", "added", "applied",
-         "favorite", "hidden", "missing", "tags", "collections", "copies", "digest")
+         "favorite", "hidden", "missing", "tags", "collections", "copies", "digest", "video")
 ROLE_IDS = {int(Qt.UserRole) + i + 1: key for i, key in enumerate(ROLES)}
 RECENT = 30 * 24 * 60 * 60 * 10**9
 
@@ -150,7 +151,9 @@ class Library(QObject):
     def reload(self):
         records = self.db.rows()
         for row in records:
-            row["name"] = Path(row["path"]).stem
+            path = Path(row["path"])
+            row["name"] = path.stem
+            row["video"] = path.suffix.casefold() in VIDEO_FORMATS
         names = self.db.collections()
         if records == self.records and names == self._collections and self._statistics:
             return
@@ -190,6 +193,7 @@ class Library(QObject):
         stamp = time.time_ns() - RECENT
         return {
             "favorites": bool(row["favorite"]), "duplicates": row["copies"] > 1,
+            "videos": row["video"],
             "excluded": bool(row["hidden"]), "added": row["added"] >= stamp,
             "applied": row["applied"] >= stamp,
         }.get(self.view, True)

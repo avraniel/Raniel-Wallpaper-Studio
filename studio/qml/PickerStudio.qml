@@ -321,6 +321,16 @@ Popup {
                 checked: studio.options.appliedNotice
                 onToggled: studio.setOption("appliedNotice", checked)
             }
+            Toggle {
+                text: "Pause video wallpaper on battery"
+                checked: studio.options.videoPauseBattery
+                onToggled: studio.setOption("videoPauseBattery", checked)
+            }
+            Toggle {
+                text: "Pause video wallpaper behind fullscreen apps"
+                checked: studio.options.videoPauseFullscreen
+                onToggled: studio.setOption("videoPauseFullscreen", checked)
+            }
             Toggle { text: "Allow dragging Dynamic Island"; checked: studio.options.islandDrag; onToggled: studio.setOption("islandDrag", checked) }
             Toggle { text: "Cover Flow perspective"; checked: studio.options.perspective; onToggled: studio.setOption("perspective", checked) }
             Toggle { text: "Spring-style motion"; checked: studio.options.spring; onToggled: studio.setOption("spring", checked) }

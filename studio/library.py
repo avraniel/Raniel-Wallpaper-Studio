@@ -8,7 +8,10 @@ from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QImage, QImageReader
 from PySide6.QtQuick import QQuickImageProvider
 
+from studio.video_frames import VIDEO_FORMATS, read_poster
+
 FORMATS = {".jpg", ".jpeg", ".png", ".bmp"}
+MEDIA_FORMATS = FORMATS | VIDEO_FORMATS
 
 
 def scan(folder):
@@ -19,6 +22,24 @@ def scan(folder):
             if path.suffix.casefold() in FORMATS and QImageReader(str(path)).canRead():
                 paths.append(path)
     return sorted(paths, key=lambda path: str(path).casefold())
+
+
+def preview_file(cache, path, stat, small=False):
+    key = hashlib.sha256(f"{path}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()
+    return cache / (key + ("-small.jpg" if small else ".jpg"))
+
+
+def write_preview(target, image):
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(f".{uuid4().hex}.tmp")
+        try:
+            if image.save(str(temporary), "JPEG", 88):
+                temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 class PreviewProvider(QQuickImageProvider):
@@ -36,30 +57,23 @@ class PreviewProvider(QQuickImageProvider):
         image = QImage()
         try:
             stat = path.stat()
-            key = hashlib.sha256(f"{path}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()
-            target = self.cache / (key + ("-small.jpg" if small else ".jpg"))
+            target = preview_file(self.cache, path, stat, small)
             image = QImage(str(target))
             if image.isNull():
-                cached_large = self.cache / (key + ".jpg")
+                cached_large = preview_file(self.cache, path, stat)
                 source = cached_large if small and cached_large.is_file() else path
-                reader = QImageReader(str(source))
-                reader.setAutoTransform(True)
-                bounds = reader.size()
-                if bounds.isValid() and (bounds.width() > maximum.width() or bounds.height() > maximum.height()):
-                    scaled = bounds.scaled(maximum, Qt.KeepAspectRatio)
-                    reader.setScaledSize(scaled)
-                image = reader.read()
+                if source.suffix.casefold() in VIDEO_FORMATS:
+                    image, _ = read_poster(source, maximum)
+                else:
+                    reader = QImageReader(str(source))
+                    reader.setAutoTransform(True)
+                    bounds = reader.size()
+                    if bounds.isValid() and (bounds.width() > maximum.width() or bounds.height() > maximum.height()):
+                        scaled = bounds.scaled(maximum, Qt.KeepAspectRatio)
+                        reader.setScaledSize(scaled)
+                    image = reader.read()
                 if not image.isNull():
-                    try:
-                        self.cache.mkdir(parents=True, exist_ok=True)
-                        temporary = target.with_suffix(f".{uuid4().hex}.tmp")
-                        try:
-                            if image.save(str(temporary), "JPEG", 88):
-                                temporary.replace(target)
-                        finally:
-                            temporary.unlink(missing_ok=True)
-                    except OSError:
-                        pass
+                    write_preview(target, image)
         except OSError:
             pass
         if image.isNull():

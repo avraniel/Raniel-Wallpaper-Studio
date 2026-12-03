@@ -1,5 +1,14 @@
 # Changelog
 
+## Video wallpaper scaling fix
+
+- Map both monitor corners into Explorer’s desktop coordinates and resize the video renderer to fill its native parent on scaled displays.
+
+## Video wallpapers preview
+
+- Added local MP4 and WebM indexing, cached stills, and a Videos library view.
+- Added single-display muted looping playback with a static wallpaper fallback and configurable fullscreen and battery pausing.
+
 ## Picker to Library handoff
 
 - Hide the floating picker when the Library opens.

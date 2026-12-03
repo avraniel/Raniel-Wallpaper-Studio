@@ -10,7 +10,8 @@ import time
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QImageReader
 
-from studio.library import FORMATS
+from studio.library import MEDIA_FORMATS, preview_file, write_preview
+from studio.video_frames import VIDEO_FORMATS, read_poster
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS folders (path TEXT PRIMARY KEY);
@@ -148,7 +149,7 @@ class Catalog:
                         return None
                     path = directory / name
                     key = str(path)
-                    if key in found or path.suffix.casefold() not in FORMATS:
+                    if key in found or path.suffix.casefold() not in MEDIA_FORMATS:
                         continue
                     try:
                         stat = path.stat()
@@ -156,7 +157,10 @@ class Catalog:
                         if previous and previous["size"] == stat.st_size and previous["modified"] == stat.st_mtime_ns:
                             found.add(key)
                             continue
-                        metadata = inspect_image(path)
+                        if path.suffix.casefold() in VIDEO_FORMATS:
+                            metadata = inspect_video(path, stat, cache, cancelled)
+                        else:
+                            metadata = inspect_image(path)
                         if metadata is None:
                             continue
                         after = path.stat()
@@ -213,6 +217,19 @@ def inspect_image(path):
     image = reader.read()
     if image.isNull():
         return None
+    return image_metadata(path, image, width, height)
+
+
+def inspect_video(path, stat, cache, cancelled):
+    image, resolution = read_poster(path, QSize(1440, 900), cancelled)
+    if image.isNull():
+        return None
+    if cache is not None:
+        write_preview(preview_file(cache, path, stat), image)
+    return image_metadata(path, image.scaled(QSize(32, 32)), resolution.width(), resolution.height())
+
+
+def image_metadata(path, image, width, height):
     weights = [0.0] * 13
     for y in range(image.height()):
         for x in range(image.width()):

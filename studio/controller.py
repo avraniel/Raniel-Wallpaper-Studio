@@ -13,6 +13,8 @@ from studio.geometry import GEOMETRY, cyclic_index
 from studio.preferences import DEFAULTS, LAYOUTS, THEMES, option_value, preset_options
 from studio.shelf import Library, RECENT, matches
 from studio.downloads import Downloads
+from studio.video_frames import VIDEO_FORMATS
+from studio.video_playback import VideoWallpaper
 
 
 class Studio(QObject):
@@ -23,6 +25,7 @@ class Studio(QObject):
     messageChanged = Signal()
     libraryRequested = Signal()
     wallpaperApplied = Signal(str)
+    videoChanged = Signal()
     paletteChanged = Signal()
     filtersChanged = Signal()
     presetsChanged = Signal()
@@ -65,6 +68,8 @@ class Studio(QObject):
         self._message = ""
         self.window = None
         self._island_drag = None
+        self._video = None
+        self._hide_after_video = False
 
         self.message_timer = QTimer(self, singleShot=True, interval=4400)
         self.message_timer.timeout.connect(lambda: self.showMessage(""))
@@ -166,6 +171,14 @@ class Studio(QObject):
     @Property(str, notify=selectionChanged)
     def title(self):
         return self._paths[self.ordinal - 1].stem if self.count else ""
+
+    @Property(bool, notify=selectionChanged)
+    def selectedVideo(self):
+        return bool(self.count and self._paths[self.ordinal - 1].suffix.casefold() in VIDEO_FORMATS)
+
+    @Property(bool, notify=videoChanged)
+    def videoActive(self):
+        return bool(self._video and self._video.path)
 
     @Property(str, notify=messageChanged)
     def message(self):
@@ -399,9 +412,13 @@ class Studio(QObject):
 
     @Slot(int)
     def apply(self, position):
-        if self.count and self.applyPath(str(self._paths[cyclic_index(position, self.count)])):
-            if self.window:
-                self.window.hide()
+        if self.count:
+            path = self._paths[cyclic_index(position, self.count)]
+            if self.applyPath(str(path)):
+                if path.suffix.casefold() in VIDEO_FORMATS:
+                    self._hide_after_video = True
+                elif self.window:
+                    self.window.hide()
 
     @Slot(str, result=bool)
     def applyPath(self, value):
@@ -417,6 +434,8 @@ class Studio(QObject):
             self._library.setStatus(self.message)
             self._library.queueScan()
             return False
+        if path.suffix.casefold() in VIDEO_FORMATS:
+            return self.startVideo(path)
         try:
             self.desktop.apply(path, self._monitor_id or None)
         except OSError:
@@ -425,12 +444,64 @@ class Studio(QObject):
             self.showMessage("Could not apply wallpaper to the selected display.")
             self._library.setStatus(self.message)
             return False
-        self._library.markApplied(value)
+        self.stopVideo()
+        self.markWallpaperApplied(path)
+        return True
+
+    def markWallpaperApplied(self, path):
+        self._library.markApplied(str(path))
         self._library.setStatus("Wallpaper applied.")
         self.showMessage("")
         if self._options["appliedNotice"]:
             self.wallpaperApplied.emit(path.stem)
-        return True
+
+    def startVideo(self, path):
+        self._hide_after_video = False
+        try:
+            if self._video is None:
+                self._video = VideoWallpaper(lambda: self._options, self)
+                self._video.started.connect(self.videoStarted)
+                self._video.failed.connect(self.videoFailed)
+                self._video.changed.connect(self.videoChanged.emit)
+            monitors = self.desktop.monitors()
+            if self._monitor_id:
+                monitor = next((item for item in monitors if item.device_id == self._monitor_id), None)
+            else:
+                point = self._video.desktop.cursor_point()
+                monitor = next((item for item in monitors if point and
+                                item.rectangle[0] <= point[0] < item.rectangle[2] and
+                                item.rectangle[1] <= point[1] < item.rectangle[3]),
+                               monitors[0] if monitors else None)
+            if monitor is None:
+                raise OSError("Choose a connected display and try again.")
+            self._video.start(path, monitor.rectangle)
+            if not self._video.path:
+                return False
+            self.showMessage("Starting video wallpaper…")
+            return True
+        except OSError as error:
+            self.videoFailed(str(error))
+            return False
+
+    @Slot(str)
+    def videoStarted(self, path):
+        self.markWallpaperApplied(Path(path))
+        if self._hide_after_video and self.window:
+            self.window.hide()
+        self._hide_after_video = False
+
+    @Slot(str)
+    def videoFailed(self, message):
+        self._hide_after_video = False
+        logging.warning("Video wallpaper failed: %s", message)
+        self.showMessage(message)
+        self._library.setStatus(message)
+
+    @Slot()
+    def stopVideo(self):
+        self._hide_after_video = False
+        if self._video:
+            self._video.stop()
 
     @Slot(result="QRect")
     def noticeArea(self):
@@ -534,6 +605,7 @@ class Studio(QObject):
             self.show()
 
     def close(self):
+        self.stopVideo()
         self._downloads.close()
         self._library.close()
         self.saveOptions()
