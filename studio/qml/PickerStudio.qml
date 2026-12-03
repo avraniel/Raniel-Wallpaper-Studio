@@ -316,6 +316,11 @@ Popup {
             }
             Toggle { text: "Show toolbar"; checked: studio.options.toolbar; onToggled: studio.setOption("toolbar", checked) }
             Toggle { text: "Reduced motion"; checked: studio.options.reduced; onToggled: studio.setOption("reduced", checked) }
+            Toggle {
+                text: "Show silent wallpaper confirmation"
+                checked: studio.options.appliedNotice
+                onToggled: studio.setOption("appliedNotice", checked)
+            }
             Toggle { text: "Allow dragging Dynamic Island"; checked: studio.options.islandDrag; onToggled: studio.setOption("islandDrag", checked) }
             Toggle { text: "Cover Flow perspective"; checked: studio.options.perspective; onToggled: studio.setOption("perspective", checked) }
             Toggle { text: "Spring-style motion"; checked: studio.options.spring; onToggled: studio.setOption("spring", checked) }

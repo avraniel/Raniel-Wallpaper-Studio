@@ -68,6 +68,8 @@ def main():
         if page:
             library_window.setProperty("page", page)
         library_window.show()
+        if library_window.isVisible() and studio.window.isVisible():
+            studio.window.hide()
         library_window.raise_()
         library_window.requestActivate()
 

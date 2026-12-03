@@ -1,5 +1,18 @@
 # Changelog
 
+## Picker to Library handoff
+
+- Hide the floating picker when the Library opens.
+
+## Picker options and confirmation
+
+- Added a silent visual confirmation after successful wallpaper application, with a toggle in Picker Studio.
+- Grouped picker actions into a compact option bar and added direct dominant-color swatches.
+
+## Phase 4 Windows wallpaper recovery
+
+- Reconnect to the Windows wallpaper service and retry once if Explorer disconnects the COM connection.
+
 ## Phase 4 download progress update
 
 - Added a progress bar across the main Studio window and a Windows tray notification when the queue finishes. Clicking the notification opens Downloads.

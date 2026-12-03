@@ -20,13 +20,22 @@ class DesktopWallpaper:
         self.ole.CoTaskMemFree.argtypes = [ct.c_void_p]
         self.pointer = ct.c_void_p()
         self.ole.CoInitializeEx(None, 2)
+        self._initialized = True
         try:
-            clsid = self._guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD")
-            iid = self._guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B")
-            self.ole.CoCreateInstance(ct.byref(clsid), None, 4, ct.byref(iid), ct.byref(self.pointer))
+            self._connect()
         except OSError:
             self.ole.CoUninitialize()
             raise
+
+    def _connect(self):
+        clsid = self._guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD")
+        iid = self._guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B")
+        self.ole.CoCreateInstance(ct.byref(clsid), None, 4, ct.byref(iid), ct.byref(self.pointer))
+
+    def _release(self):
+        if self.pointer:
+            self._method(2, ct.c_ulong)(self.pointer)
+            self.pointer = ct.c_void_p()
 
     @staticmethod
     def _guid(value):
@@ -37,7 +46,13 @@ class DesktopWallpaper:
         return ct.WINFUNCTYPE(result, ct.c_void_p, *arguments)(table[slot])
 
     def _call(self, slot, signature, *arguments):
+        if not self.pointer:
+            self._connect()
         result = self._method(slot, ct.c_long, *signature)(self.pointer, *arguments)
+        if result & 0xFFFFFFFF in (0x800706BA, 0x80010108, 0x80010007):
+            self._release()
+            self._connect()
+            result = self._method(slot, ct.c_long, *signature)(self.pointer, *arguments)
         if result < 0:
             raise OSError(f"IDesktopWallpaper returned 0x{result & 0xFFFFFFFF:08X}")
 
@@ -70,10 +85,10 @@ class DesktopWallpaper:
         self._call(3, (ct.c_wchar_p, ct.c_wchar_p), monitor, str(path))
 
     def close(self):
-        if self.pointer:
-            self._method(2, ct.c_ulong)(self.pointer)
-            self.pointer = ct.c_void_p()
+        self._release()
+        if self._initialized:
             self.ole.CoUninitialize()
+            self._initialized = False
 
 
 class Hotkey(QAbstractNativeEventFilter):

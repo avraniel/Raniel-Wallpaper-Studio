@@ -39,12 +39,34 @@ class PickerTests(unittest.TestCase):
             lock = QLockFile(str(directory / "studio.lock"))
             if sys.argv[2] == "locked":
                 assert lock.tryLock(0)
-            sys.argv = ["run_studio.py", "--background"]
+            handoff = sys.argv[2] == "handoff"
+            sys.argv = ["run_studio.py"] if handoff else ["run_studio.py", "--background"]
 
             def create_app(arguments):
                 app = QApplication(arguments)
-                QTimer.singleShot(100, app.quit)
+                QTimer.singleShot(100, lambda: check_handoff(app) if handoff else app.quit())
                 return app
+
+            def check_handoff(app):
+                try:
+                    picker = next(window for window in app.topLevelWindows()
+                                  if window.isVisible() and window.title() == "Raniel Wallpaper Studio")
+                    studio = picker.property("studio")
+                    studio.openLibrary()
+                    library = next(window for window in app.topLevelWindows()
+                                   if window.objectName() == "wallpaperLibrary")
+                    assert not picker.isVisible()
+                    assert library.isVisible()
+                    studio.show()
+                    assert picker.isVisible()
+                    studio.openLibrary()
+                    assert not picker.isVisible() and library.isVisible()
+                except Exception:
+                    import traceback
+                    traceback.print_exc()
+                    app.exit(1)
+                else:
+                    app.quit()
 
             with (
                 patch.object(run_studio, "QStandardPaths") as paths,
@@ -55,7 +77,7 @@ class PickerTests(unittest.TestCase):
                 paths.writableLocation.return_value = str(directory)
                 sys.exit(run_studio.main())
         """)
-        for mode, expected_code in (("locked", 2), ("unlocked", 0)):
+        for mode, expected_code in (("locked", 2), ("unlocked", 0), ("handoff", 0)):
             with self.subTest(mode=mode), TemporaryDirectory() as directory:
                 result = subprocess.run(
                     [sys.executable, "-c", startup, directory, mode],
@@ -144,16 +166,26 @@ class PickerTests(unittest.TestCase):
                 self.assertEqual(deck.property("target"), -1)
                 QTest.qWait(380)
                 self.assertAlmostEqual(deck.property("cursorPosition"), -1)
+                toast = window.findChild(QObject, "wallpaperAppliedToast")
+                self.assertIsNotNone(toast)
+                self.assertFalse(toast.property("visible"))
                 desktop.fail_apply = True
                 with self.assertLogs("root", level="ERROR"):
                     QTest.keyClick(window, Qt.Key_Return)
                 self.assertTrue(window.isVisible())
                 self.assertIn("Could not apply", studio.message)
+                self.assertFalse(toast.property("visible"))
                 self.assertEqual(desktop.applied, [])
                 desktop.fail_apply = False
                 QTest.keyClick(window, Qt.Key_Return)
                 self.assertEqual(desktop.applied, [(" wallpaper # 2.jpg", "display-b")])
                 self.assertFalse(window.isVisible())
+                self.assertTrue(toast.property("visible"))
+                self.assertEqual(toast.property("wallpaper"), " wallpaper # 2")
+                toast.hide()
+                studio.setOption("appliedNotice", False)
+                self.assertTrue(studio.applyPath(str(folder / " wallpaper # 2.jpg")))
+                self.assertFalse(toast.property("visible"))
                 self.assertEqual(studio.message, "")
                 window.show()
                 wheel = QWheelEvent(QPointF(550, 250), QPointF(550, 250), QPoint(),
@@ -271,6 +303,31 @@ class PickerTests(unittest.TestCase):
             preset_options({"version": 1, "options": {"layout": "invalid"}})
         with self.assertRaises(ValueError):
             preset_options({"version": 1, "options": {"angle": float("nan")}})
+
+    def test_wallpaper_reconnects_after_explorer_disconnect(self):
+        desktop = DesktopWallpaper.__new__(DesktopWallpaper)
+        desktop.pointer = object()
+        results = iter((-2147023174, 0))
+        with (
+            patch.object(desktop, "_method", return_value=lambda *_: next(results)) as method,
+            patch.object(desktop, "_release") as release,
+            patch.object(desktop, "_connect") as connect,
+        ):
+            desktop.apply(Path("wallpaper.jpg"), "monitor-id")
+            self.assertEqual(method.call_count, 2)
+            release.assert_called_once()
+            connect.assert_called_once()
+
+    def test_wallpaper_does_not_retry_access_denied(self):
+        desktop = DesktopWallpaper.__new__(DesktopWallpaper)
+        desktop.pointer = object()
+        with (
+            patch.object(desktop, "_method", return_value=lambda *_: -2147024891),
+            patch.object(desktop, "_connect") as connect,
+        ):
+            with self.assertRaisesRegex(OSError, "0x80070005"):
+                desktop.apply(Path("wallpaper.jpg"), None)
+            connect.assert_not_called()
 
     def test_native_monitor_enumeration_is_read_only(self):
         try:

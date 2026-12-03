@@ -24,7 +24,7 @@ THEMES = {
 }
 DEFAULTS = dict(GEOMETRY_DEFAULTS, layout="slice", theme="obsidian", accent="",
                 solid=False, blur=False, reflections=False, edgeRight=False, purple=True, perspective=True,
-                singleClick=False, hoverExpand=False, islandDrag=True)
+                singleClick=False, hoverExpand=False, islandDrag=True, appliedNotice=True)
 RANGES = {key: (minimum, maximum) for key, _, minimum, maximum, _, _ in GEOMETRY}
 
 

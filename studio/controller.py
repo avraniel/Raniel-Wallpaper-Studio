@@ -22,6 +22,7 @@ class Studio(QObject):
     monitorsChanged = Signal()
     messageChanged = Signal()
     libraryRequested = Signal()
+    wallpaperApplied = Signal(str)
     paletteChanged = Signal()
     filtersChanged = Signal()
     presetsChanged = Signal()
@@ -427,7 +428,14 @@ class Studio(QObject):
         self._library.markApplied(value)
         self._library.setStatus("Wallpaper applied.")
         self.showMessage("")
+        if self._options["appliedNotice"]:
+            self.wallpaperApplied.emit(path.stem)
         return True
+
+    @Slot(result="QRect")
+    def noticeArea(self):
+        screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        return screen.availableGeometry()
 
     def attach(self, window):
         self.window = window
