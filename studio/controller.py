@@ -13,6 +13,7 @@ from studio.geometry import GEOMETRY, cyclic_index
 from studio.preferences import DEFAULTS, LAYOUTS, THEMES, option_value, preset_options
 from studio.shelf import Library, RECENT, matches
 from studio.downloads import Downloads
+from studio.transitions import EFFECT_LABELS, Transitions
 from studio.video_frames import VIDEO_FORMATS
 from studio.video_playback import VideoWallpaper
 
@@ -46,12 +47,15 @@ class Studio(QObject):
         self._downloads = Downloads(settings, self._library)
         self._library.changed.connect(self.filterCatalog)
         self._library.statusChanged.connect(self.onLibraryStatus)
+        self._library.recycleResult.connect(self.onPickerRecycleResult)
+        self._picker_recycle = ""
         self._collection = ""
         self._color = -1
         self._recent = ""
         self._catalog_version = 0
         self._query = ""
         self._favorites_only = False
+        self._media_filter = ""
         self._presets = {}
         try:
             records = json.loads(settings.value("pickerPresets", "{}"))
@@ -70,6 +74,7 @@ class Studio(QObject):
         self._island_drag = None
         self._video = None
         self._hide_after_video = False
+        self._transitions = None
 
         self.message_timer = QTimer(self, singleShot=True, interval=4400)
         self.message_timer.timeout.connect(lambda: self.showMessage(""))
@@ -171,6 +176,26 @@ class Studio(QObject):
     @Property(str, notify=selectionChanged)
     def title(self):
         return self._paths[self.ordinal - 1].stem if self.count else ""
+
+    @Property(str, notify=selectionChanged)
+    def selectedPath(self):
+        return str(self._paths[self.ordinal - 1]) if self.count else ""
+
+    @Slot(str)
+    def recycleFromPicker(self, path):
+        if not path or path not in self._library.by_path or self._library.recycling:
+            return
+        if self._video and str(self._video.path) == path:
+            self.stopVideo()
+        self._library.recycle(path)
+        self._picker_recycle = path if self._library.recycling else ""
+        self.showMessage(self._library.status)
+
+    @Slot(str, object)
+    def onPickerRecycleResult(self, path, _error):
+        if path == self._picker_recycle:
+            self._picker_recycle = ""
+            self.showMessage(self._library.status)
 
     @Property(bool, notify=selectionChanged)
     def selectedVideo(self):
@@ -345,11 +370,23 @@ class Studio(QObject):
             return
         self._library.toggleFavorite(str(self._paths[self.ordinal - 1]))
 
+    @Property(str, notify=filtersChanged)
+    def mediaFilter(self):
+        return self._media_filter
+
+    @Slot(str)
+    def setMediaFilter(self, kind):
+        if kind in ("", "static", "videos") and kind != self._media_filter:
+            self._media_filter = kind
+            self.filtersChanged.emit()
+            self.filterCatalog()
+
     def filterCatalog(self):
         query = self._query.strip().casefold()
         stamp = time.time_ns() - RECENT
         rows = [row for row in self._library.records if not row["missing"] and not row["hidden"]
                 and (not self._favorites_only or row["favorite"])
+                and (not self._media_filter or row["video"] == (self._media_filter == "videos"))
                 and (not self._recent or row[self._recent] >= stamp)
                 and matches(row, query, self._collection, self._color)]
         if self._recent:
@@ -434,10 +471,20 @@ class Studio(QObject):
             self._library.setStatus(self.message)
             self._library.queueScan()
             return False
+        if self._transitions:
+            self._transitions.cancel()
         if path.suffix.casefold() in VIDEO_FORMATS:
             return self.startVideo(path)
+        monitor = self._monitor_id or None
+        effect = self._options["wallpaperTransition"]
+        if (effect and not self._options["reduced"] and not self.videoActive and self._transitions
+                and self._transitions.start(path, monitor, effect, self._options["wallpaperTransitionDuration"])):
+            return True
+        return self.applyImage(path, monitor)
+
+    def applyImage(self, path, monitor):
         try:
-            self.desktop.apply(path, self._monitor_id or None)
+            self.desktop.apply(path, monitor)
         except OSError:
             logging.exception("Native wallpaper application failed")
             self.refreshMonitors()
@@ -464,17 +511,11 @@ class Studio(QObject):
                 self._video.failed.connect(self.videoFailed)
                 self._video.changed.connect(self.videoChanged.emit)
             monitors = self.desktop.monitors()
-            if self._monitor_id:
-                monitor = next((item for item in monitors if item.device_id == self._monitor_id), None)
-            else:
-                point = self._video.desktop.cursor_point()
-                monitor = next((item for item in monitors if point and
-                                item.rectangle[0] <= point[0] < item.rectangle[2] and
-                                item.rectangle[1] <= point[1] < item.rectangle[3]),
-                               monitors[0] if monitors else None)
-            if monitor is None:
+            targets = [item.rectangle for item in monitors
+                       if not self._monitor_id or item.device_id == self._monitor_id]
+            if not targets:
                 raise OSError("Choose a connected display and try again.")
-            self._video.start(path, monitor.rectangle)
+            self._video.start(path, targets)
             if not self._video.path:
                 return False
             self.showMessage("Starting video wallpaper…")
@@ -507,6 +548,14 @@ class Studio(QObject):
     def noticeArea(self):
         screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         return screen.availableGeometry()
+
+    @Property("QStringList", constant=True)
+    def transitionLabels(self):
+        return list(EFFECT_LABELS)
+
+    def attachTransitions(self, engine, source):
+        if self.desktop:
+            self._transitions = Transitions(engine, source, self.desktop, self.applyImage, self)
 
     def attach(self, window):
         self.window = window
@@ -554,7 +603,7 @@ class Studio(QObject):
         area = screen.availableGeometry()
         studio_open = bool(self.window.property("configuring"))
         layout = self._options["layout"]
-        if layout == "cinema" and not studio_open:
+        if layout in ("cinema", "cinematic", "radial") and not studio_open:
             self.window.setGeometry(screen.geometry())
             return
         if layout == "island" and not studio_open:
@@ -605,6 +654,8 @@ class Studio(QObject):
             self.show()
 
     def close(self):
+        if self._transitions:
+            self._transitions.cancel()
         self.stopVideo()
         self._downloads.close()
         self._library.close()

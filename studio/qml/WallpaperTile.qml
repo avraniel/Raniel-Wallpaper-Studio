@@ -5,6 +5,7 @@ Item {
     required property var deck
     required property int position
     property bool hex: false
+    property bool activePreview: true
     property bool reflection: false
     property real focusAmount: position === deck.target ? 1 : 0
     property alias hovered: hover.hovered
@@ -22,7 +23,7 @@ Item {
         visible: false
         asynchronous: true
         retainWhileLoading: true
-        source: tile.deck.studio.catalogVersion >= 0 ? (tile.width > 370 ? tile.deck.studio.preview(tile.position) : tile.deck.studio.thumbnail(tile.position)) : ""
+        source: tile.activePreview && tile.deck.studio.catalogVersion >= 0 ? (tile.width > 370 ? tile.deck.studio.preview(tile.position) : tile.deck.studio.thumbnail(tile.position)) : ""
     }
 
     ShaderEffect {

@@ -54,9 +54,13 @@ Windows stores settings, cached previews and the rotating diagnostic log in Qt's
 3. Watch the progress bar at the bottom of Studio, or open **Downloads** to cancel or retry a transfer. The tray notification summarizes the queue when it finishes. Finished downloads are indexed into the shared library and picker.
 4. Open **Settings** to choose a download folder, change batch and file limits, or enable optional daily downloads. The default folder is `Pictures\Raniel Wallpapers`. Daily downloads run while Studio is open, including in the tray, and use SFW searches. An API key is optional for SFW searches.
 
+## Desktop transitions
+
+In the picker, press **F2 → Controls** to choose a wallpaper transition and duration. Instant is the default. The other options animate image-to-image changes with Windows’ Fill setting on supported Explorer desktop surfaces. Unsupported cases and Reduced motion use instant application.
+
 ## Video wallpapers
 
-Import a folder with local MP4 or WebM files, then select a video from **Library → Videos** or in the picker. Studio shows a still thumbnail and plays the selected video muted on one display. Choose a specific display in Studio, or leave **All displays** selected to use the display under the pointer. To stop playback, apply an image or choose **Stop video wallpaper** from the tray.
+Import a folder with local MP4 or WebM files, then select a video from **Library → Video wallpapers** or in the picker. Studio shows a still thumbnail and plays the selected video muted. Choose **All displays** to show the same clip on every connected display, or choose a specific display. Use **Static wallpapers** to browse images only. To stop playback, apply an image or choose **Stop video wallpaper** from the tray.
 
 The battery and fullscreen pause controls are under **F2 → Controls**. Video playback uses a separate Windows desktop surface and depends on Explorer’s desktop layout. If Explorer’s wallpaper layer disappears, the previous static wallpaper is visible and you can apply the video again.
 

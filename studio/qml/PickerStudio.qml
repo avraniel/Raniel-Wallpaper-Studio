@@ -296,6 +296,30 @@ Popup {
     Component {
         id: controlsTab
         ColumnLayout {
+            Text { text: "Wallpaper transition"; color: panel.ink }
+            ComboBox {
+                Layout.fillWidth: true
+                Accessible.name: "Wallpaper transition"
+                model: studio.transitionLabels
+                currentIndex: studio.options.wallpaperTransition
+                onActivated: studio.setOption("wallpaperTransition", currentIndex)
+                palette.buttonText: panel.ink
+            }
+            RowLayout {
+                visible: studio.options.wallpaperTransition !== 0
+                Layout.fillWidth: true
+                Text { text: "Duration"; color: panel.muted }
+                StudioSlider {
+                    Layout.fillWidth: true
+                    Accessible.name: "Wallpaper transition duration"
+                    from: 100
+                    to: 3000
+                    stepSize: 50
+                    value: studio.options.wallpaperTransitionDuration
+                    onMoved: studio.setOption("wallpaperTransitionDuration", value)
+                }
+                Text { text: studio.options.wallpaperTransitionDuration + " ms"; color: panel.muted }
+            }
             RowLayout {
                 Field {
                     id: shortcutEntry

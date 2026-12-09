@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QSettings, QSize
 from PySide6.QtMultimedia import QMediaPlayer
+from PySide6.QtTest import QTest
 
 from studio.controller import Studio
 from studio.video_frames import read_poster
@@ -21,7 +22,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 class TestDesktop:
     def monitors(self):
-        return [Monitor("display", (0, 0, 640, 480))]
+        return [Monitor("display", (0, 0, 640, 480)), Monitor("second", (-320, 0, 0, 240))]
 
     def close(self):
         pass
@@ -127,8 +128,15 @@ class VideoTests(unittest.TestCase):
                 studio.load(folder)
                 self.assertTrue(wait_for(lambda: studio.count == 1, 12000))
                 self.assertTrue(studio.selectedVideo)
+                studio.setMediaFilter("static")
+                self.assertEqual(studio.count, 0)
+                studio.setMediaFilter("videos")
+                self.assertEqual(studio.count, 1)
+                studio.setMediaFilter("")
                 studio.library.setView("videos", "", "", -1)
                 self.assertEqual(studio.library.wallpaperModel.rowCount(), 1)
+                studio.library.setView("static", "", "", -1)
+                self.assertEqual(studio.library.wallpaperModel.rowCount(), 0)
                 self.assertTrue(list((home / "previews").glob("*.jpg")))
                 with patch("studio.video_playback.DesktopSurface", return_value=surface):
                     self.assertTrue(studio.applyPath(str(path)))
@@ -136,16 +144,26 @@ class VideoTests(unittest.TestCase):
                 video = studio._video
                 self.assertIsNone(video.player.audioOutput())
                 self.assertEqual(video.player.loops(), -1)
+                self.assertEqual([bounds for _, _, bounds in video.views],
+                                 [display.rectangle for display in studio.desktop.monitors()])
+                secondary = video.views[1][0].videoSink()
+                self.assertTrue(wait_for(lambda: secondary.videoFrame().isValid()))
+                studio.refreshMonitors()
+                studio.setMonitor(2)
+                self.assertEqual(studio.monitorIndex, 2)
+                self.assertTrue(studio.applyPath(str(path)))
+                self.assertTrue(wait_for(lambda: video.presented))
+                self.assertEqual([bounds for _, _, bounds in video.views], [(-320, 0, 0, 240)])
 
                 surface.battery = True
                 video.check()
-                self.assertEqual(video.player.playbackState(), QMediaPlayer.PlaybackState.PausedState)
+                self.assertTrue(wait_for(lambda: video.player.playbackState() == QMediaPlayer.PlaybackState.PausedState))
                 surface.battery = False
                 video.check()
-                self.assertEqual(video.player.playbackState(), QMediaPlayer.PlaybackState.PlayingState)
+                self.assertTrue(wait_for(lambda: video.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState))
                 surface.full = True
                 video.check()
-                self.assertEqual(video.player.playbackState(), QMediaPlayer.PlaybackState.PausedState)
+                self.assertTrue(wait_for(lambda: video.player.playbackState() == QMediaPlayer.PlaybackState.PausedState))
                 surface.full = False
                 video.check()
                 surface.lost = True
@@ -154,3 +172,4 @@ class VideoTests(unittest.TestCase):
                 self.assertIn("Explorer", studio.message)
             finally:
                 studio.close()
+                QTest.qWait(250)

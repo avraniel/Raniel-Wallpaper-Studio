@@ -53,6 +53,7 @@ def main():
         studio.close()
         return 1
     studio.attach(engine.rootObjects()[0])
+    studio.attachTransitions(engine, qml / "DesktopTransition.qml")
     library_window = None
 
     def show_library(page=None):

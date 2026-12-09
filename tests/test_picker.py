@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from PySide6.QtCore import QEventLoop, QObject, QPoint, QPointF, QSettings, QUrl, Qt, qInstallMessageHandler
+from PySide6.QtCore import Q_RETURN_ARG, QEventLoop, QMetaObject, QObject, QPoint, QPointF, QSettings, QUrl, Qt, qInstallMessageHandler
 from PySide6.QtGui import QImage, QWheelEvent
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
@@ -283,6 +283,46 @@ class PickerTests(unittest.TestCase):
                 self.assertNotEqual(window.position(), saved)
                 studio.setOption("islandDrag", True)
                 self.assertEqual(window.position(), saved)
+                studio.setOption("layout", "radial")
+                QTest.qWait(420)
+                radial = window.findChild(QObject, "radialFan")
+                self.assertIsNotNone(radial)
+                self.assertEqual(window.geometry(), window.screen().geometry())
+                counter = window.findChild(QObject, "radialCounter")
+                self.assertTrue(counter.property("visible"))
+                self.assertEqual(counter.property("indexLabel"), f"{studio.ordinal:02d}")
+                deck.forceActiveFocus()
+                QTest.keyClick(window, Qt.Key_Right)
+                self.assertEqual(counter.property("indexLabel"), f"{studio.ordinal:02d}")
+                QTest.keyClick(window, Qt.Key_Left)
+                QTest.qWait(420)
+                before_apply = len(desktop.applied)
+                deck.forceActiveFocus()
+                QTest.keyClick(window, Qt.Key_Return)
+                self.assertTrue(radial.property("applying"))
+                QTest.qWait(700)
+                self.assertEqual(len(desktop.applied), before_apply + 1)
+                self.assertFalse(window.isVisible())
+                studio.show()
+                QTest.qWait(120)
+                confirm = window.property("recyclePrompt")
+                selected = studio.selectedPath
+                point = QMetaObject.invokeMethod(window, "recycleButtonCenter", Q_RETURN_ARG(QPointF)).toPoint()
+                QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, point)
+                self.assertTrue(confirm.property("visible"))
+                self.assertEqual(confirm.property("path"), selected)
+                self.assertTrue(QMetaObject.invokeMethod(confirm, "reject"))
+                self.assertTrue(Path(selected).exists())
+                with patch("studio.shelf.recycle_file", side_effect=lambda path, _: Path(path).unlink()) as remove:
+                    QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, point)
+                    self.assertTrue(QMetaObject.invokeMethod(confirm, "accept"))
+                    for _ in range(50):
+                        if studio.message.startswith("Moved"):
+                            break
+                        QTest.qWait(20)
+                    remove.assert_called_once_with(selected, studio.library.cancelled)
+                    self.assertTrue(studio.message.startswith("Moved"))
+                    self.assertEqual(studio.count, 2)
                 studio.setOption("layout", "slice")
                 window.setProperty("configuring", True)
                 APP.processEvents(QEventLoop.AllEvents)

@@ -81,6 +81,11 @@ class DesktopWallpaper:
         finally:
             self.ole.CoTaskMemFree(address)
 
+    def position(self):
+        value = ct.c_int()
+        self._call(11, (ct.POINTER(ct.c_int),), ct.byref(value))
+        return value.value
+
     def apply(self, path, monitor):
         self._call(3, (ct.c_wchar_p, ct.c_wchar_p), monitor, str(path))
 

@@ -180,7 +180,8 @@ ApplicationWindow {
                     Repeater {
                     model: [
                         { key: "home", label: "Home" }, { key: "discover", label: "Discover" },
-                        { key: "all", label: "Library" }, { key: "videos", label: "Videos" },
+                        { key: "all", label: "Library" }, { key: "static", label: "Static wallpapers" },
+                        { key: "videos", label: "Video wallpapers" },
                         { key: "favorites", label: "Favorites" },
                         { key: "collections", label: "Collections" }, { key: "added", label: "Recently added" },
                         { key: "applied", label: "Recently used" }, { key: "duplicates", label: "Duplicates" },

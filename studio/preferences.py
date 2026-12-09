@@ -16,6 +16,10 @@ LAYOUTS = {
     "edge": "Vertical Edge Picker",
     "cinema": "Fullscreen Cinematic",
     "island": "Dynamic Island Picker",
+    "radial": "Radial Fan",
+    "expanding": "Expanding Accordion",
+    "floating": "Floating Carousel",
+    "cinematic": "Cinematic Fullscreen",
 }
 THEMES = {
     "obsidian": ("Obsidian Red Glass", "#fc748e", "#c82949"),
@@ -25,8 +29,10 @@ THEMES = {
 DEFAULTS = dict(GEOMETRY_DEFAULTS, layout="slice", theme="obsidian", accent="",
                 solid=False, blur=False, reflections=False, edgeRight=False, purple=True, perspective=True,
                 singleClick=False, hoverExpand=False, islandDrag=True, appliedNotice=True,
-                videoPauseBattery=True, videoPauseFullscreen=True)
+                videoPauseBattery=True, videoPauseFullscreen=True,
+                wallpaperTransition=0, wallpaperTransitionDuration=500)
 RANGES = {key: (minimum, maximum) for key, _, minimum, maximum, _, _ in GEOMETRY}
+RANGES.update(wallpaperTransition=(0, 5), wallpaperTransitionDuration=(100, 3000))
 
 
 def option_value(key, value):

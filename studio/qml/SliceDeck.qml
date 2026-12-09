@@ -7,7 +7,7 @@ Item {
     required property color accent
     required property color glowTint
     readonly property string mode: studio.options.layout
-    readonly property bool accordion: mode === "slice" || mode === "accordion"
+    readonly property bool accordion: mode === "slice" || mode === "accordion" || mode === "expanding"
     readonly property int rowStep: alternatives.item ? alternatives.item.rowStep : 1
     readonly property bool collapsedIsland: mode === "island" && alternatives.item && !alternatives.item.islandOpen
     property real cursorPosition: target
@@ -17,7 +17,7 @@ Item {
     readonly property real collapsed: studio.options.sliceWidth
     readonly property real gap: Math.max(-collapsed * 0.55, studio.options.spacing - studio.options.overlap)
     readonly property real cardHeight: studio.options.cardHeight
-    readonly property real slope: mode === "slice" ? Math.tan(studio.options.angle * Math.PI / 180) : 0
+    readonly property real slope: (mode === "slice" || mode === "expanding") ? Math.tan(studio.options.angle * Math.PI / 180) : 0
     readonly property real scaling: Math.min(1,
         Math.max(0.15, (width - 48) / (expanded + sideCount * 2 * (collapsed + gap) + Math.abs(slope * cardHeight) * 1.25)),
         Math.max(0.15, (height - 76) / (cardHeight * Math.max(1, studio.options.selectedScale))))
@@ -25,8 +25,16 @@ Item {
     signal applyRequested()
     signal selectionMoved(int position)
 
+    function requestApply() {
+        if (mode === "radial" && alternatives.item)
+            alternatives.item.presentationItem.beginApply()
+        else
+            applyRequested()
+    }
+
     function move(step) {
-        if (studio.count < 2 || step === 0)
+        if (studio.count < 2 || step === 0 ||
+            (mode === "radial" && alternatives.item && alternatives.item.presentationItem.applying))
             return
         target += step
         selectionMoved(target)
@@ -96,7 +104,8 @@ Item {
             readonly property real offset: occurrence - deck.cursorPosition
             readonly property real distance: Math.abs(offset)
             readonly property real focusAmount: Math.max(0, 1 - distance)
-            readonly property real faceWidth: (deck.collapsed + (deck.expanded - deck.collapsed) * focusAmount) * deck.scaling
+            readonly property real compression: deck.mode === "expanding" ? 1 - .30 * Math.max(0, 1 - Math.abs(distance - 1)) : 1
+            readonly property real faceWidth: (deck.collapsed * compression * (1 - focusAmount) + deck.expanded * focusAmount) * deck.scaling
             readonly property real faceHeight: deck.cardHeight * (0.90 +
                 (deck.studio.options.selectedScale - 0.90) * focusAmount) * deck.scaling
             readonly property real slant: deck.slope * faceHeight
@@ -105,7 +114,7 @@ Item {
                 (deck.collapsed + deck.gap)) * deck.scaling
 
             x: deck.width / 2 + Math.sign(offset) * travel - width / 2
-            y: deck.height / 2 - height / 2
+            y: deck.height / 2 - height / 2 + (deck.mode === "expanding" ? Math.min(distance, deck.sideCount) * 5 : 0)
             width: faceWidth + Math.abs(slant) + 40
             height: faceHeight + 40
             opacity: Math.max(0, Math.min(1, (deck.sideCount + 0.72 - distance) / 0.72))

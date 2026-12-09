@@ -1,5 +1,27 @@
 # Changelog
 
+## Phase 5.2 picker refinements
+
+- Added an edge-aligned circular Radial Fan dial with the selected wallpaper number and filtered total.
+- Added a picker toolbar action that confirms and moves the selected file to the Recycle Bin.
+- Rebuilt Radial Fan as fullscreen wedges sharing a right-edge pivot. The focused wedge expands to fill the screen when applying an image.
+
+## Phase 5.2 picker styles
+
+- Added a picker media filter for all wallpapers, static images or videos.
+- Added Radial Fan, Expanding Accordion, Floating Carousel and Cinematic Fullscreen to Picker Studio.
+
+## Phase 5.1 follow-up
+
+- Apply video to every connected display when All displays is selected, using one decoder.
+- Added Static wallpapers and Video wallpapers views in Library.
+- Apply the native wallpaper behind the transition surface before animating to avoid showing the previous wallpaper during the final handoff.
+
+## Phase 5.1 transition foundation
+
+- Added GPU image-to-image Crossfade, Slide and Push, Diagonal Wipe, Circular Reveal and Cinematic Zoom, with Instant as the existing default.
+- Added persisted effect and duration controls. Desktop transitions preload images, cancel superseded work and fall back to native instant apply if the transition surface is unavailable.
+
 ## Video wallpaper scaling fix
 
 - Map both monitor corners into Explorer’s desktop coordinates and resize the video renderer to fill its native parent on scaled displays.

@@ -10,6 +10,10 @@ Window {
     flags: Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint
     onClosing: function(event) { event.accepted = false; hide() }
 
+    function recycleButtonCenter(): point {
+        return recycleButton.mapToItem(null, recycleButton.width / 2, recycleButton.height / 2)
+    }
+    readonly property QtObject recyclePrompt: recycleDialog
     property bool configuring: false
     property bool filtering: false
     property bool islandRoomy: false
@@ -104,10 +108,10 @@ Window {
 
     onVisibleChanged: {
         if (visible) deck.forceActiveFocus()
-        else configuring = false
+        else { configuring = false; recycleDialog.close() }
     }
 
-    Shortcut { sequence: "Escape"; onActivated: picker.configuring ? picker.configuring = false : picker.hide() }
+    Shortcut { sequence: "Escape"; enabled: !recycleDialog.visible; onActivated: picker.configuring ? picker.configuring = false : picker.hide() }
     Shortcut { sequence: "F2"; onActivated: picker.configuring = !picker.configuring }
     Shortcut { sequence: "Ctrl+L"; onActivated: studio.openLibrary() }
     Shortcut {
@@ -121,7 +125,7 @@ Window {
         objectName: "sliceDeck"
         studio: picker.studio
         anchors.fill: parent
-        anchors.topMargin: deck.mode === "cinema" && !picker.configuring ? 0 :
+        anchors.topMargin: ["cinema", "radial"].includes(deck.mode) && !picker.configuring ? 0 :
             picker.configuring || (!deck.accordion && deck.mode !== "island") || picker.filtersVisible ?
             (picker.filtersVisible ? filterBar.y + filterBar.height + 5 : bar.visible ? bar.y + bar.height + 5 : 6) : 20
         anchors.bottomMargin: picker.configuring ? settings.height + 15 : 0
@@ -132,8 +136,8 @@ Window {
         Keys.onRightPressed: move(1)
         Keys.onUpPressed: move(-rowStep)
         Keys.onDownPressed: move(rowStep)
-        Keys.onReturnPressed: if (!picker.configuring) studio.apply(target)
-        Keys.onEnterPressed: if (!picker.configuring) studio.apply(target)
+        Keys.onReturnPressed: if (!picker.configuring) requestApply()
+        Keys.onEnterPressed: if (!picker.configuring) requestApply()
         Keys.onPressed: function(event) {
             switch (event.key) {
             case Qt.Key_R: move(studio.randomOffset()); break
@@ -146,6 +150,18 @@ Window {
         }
         onSelectionMoved: function(position) { studio.select(position) }
         onApplyRequested: if (!picker.configuring) studio.apply(target)
+    }
+
+    component MediaFilter: ComboBox {
+        Accessible.name: "Wallpaper type"
+        Layout.preferredWidth: 105
+        model: ["All types", "Static", "Video"]
+        currentIndex: ["", "static", "videos"].indexOf(studio.mediaFilter)
+        onActivated: {
+            studio.setMediaFilter(["", "static", "videos"][currentIndex])
+            deck.forceActiveFocus()
+        }
+        palette.buttonText: picker.ink
     }
 
     Rectangle {
@@ -212,7 +228,7 @@ Window {
                     text: "⌕"
                     description: "Search and filter (Ctrl+F)"
                     selected: picker.filtersVisible || !!studio.query || studio.favoritesOnly ||
-                        studio.colorFilter >= 0 || !!studio.collectionFilter || !!studio.recentFilter
+                        studio.colorFilter >= 0 || !!studio.collectionFilter || !!studio.recentFilter || !!studio.mediaFilter
                     onClicked: {
                         picker.filtering = !picker.filtering
                         if (picker.filtering) search.forceActiveFocus()
@@ -221,6 +237,18 @@ Window {
                 }
                 Option { visible: !picker.compact || !studio.count; text: "▤"; description: "Wallpaper Library (Ctrl+L)"; onClicked: studio.openLibrary() }
             }
+            Option {
+                id: recycleButton
+                text: "\u232b"
+                description: "Move wallpaper to Recycle Bin"
+                enabled: studio.count > 0 && !studio.library.recycling && !picker.configuring
+                onClicked: {
+                    recycleDialog.path = studio.selectedPath
+                    recycleDialog.wallpaperName = studio.title
+                    recycleDialog.open()
+                }
+            }
+            MediaFilter { objectName: "pickerMediaFilter"; visible: !picker.compact }
             ComboBox {
                 id: monitors
                 Layout.preferredWidth: 140
@@ -270,9 +298,35 @@ Window {
                     color: Qt.darker(picker.glowTint, parent.down ? 1.75 : 1.4)
                     border.color: picker.accent
                 }
-                onClicked: { studio.apply(deck.target); deck.forceActiveFocus() }
+                onClicked: { deck.requestApply(); deck.forceActiveFocus() }
             }
         }
+    }
+
+    Dialog {
+        id: recycleDialog
+        objectName: "pickerRecycleDialog"
+        property string path: ""
+        property string wallpaperName: ""
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(picker.width - 22, 370)
+        title: "Move wallpaper to Recycle Bin?"
+        modal: true
+        focus: true
+        palette.window: picker.surface
+        palette.windowText: picker.ink
+        palette.text: picker.ink
+        palette.button: picker.surface
+        palette.buttonText: picker.ink
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Component.onCompleted: standardButton(Dialog.Ok).text = "Move to Recycle Bin"
+        contentItem: Text {
+            text: recycleDialog.wallpaperName
+            wrapMode: Text.Wrap
+            color: picker.ink
+        }
+        onAccepted: studio.recycleFromPicker(path)
+        onClosed: deck.forceActiveFocus()
     }
 
     Rectangle {
@@ -305,6 +359,7 @@ Window {
                 text: studio.favoritesOnly ? "Show all" : "Favorites"
                 onClicked: { studio.setFavoritesOnly(!studio.favoritesOnly); deck.forceActiveFocus() }
             }
+            MediaFilter { visible: picker.compact || !bar.visible }
             Action { text: "Refine"; onClicked: libraryFilters.open() }
             Action {
                 text: studio.favorite ? "★" : "☆"
@@ -388,7 +443,7 @@ Window {
                 onActivated: studio.setLibraryFilters(studio.collectionFilter, studio.colorFilter, ["", "added", "applied"][currentIndex])
                 palette.buttonText: picker.ink
             }
-            Action { text: "Clear filters"; onClicked: { studio.setLibraryFilters("", -1, ""); libraryFilters.close() } }
+            Action { text: "Clear filters"; onClicked: { studio.setLibraryFilters("", -1, ""); studio.setMediaFilter(""); libraryFilters.close() } }
         }
         onClosed: deck.forceActiveFocus()
     }

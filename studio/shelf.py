@@ -193,7 +193,7 @@ class Library(QObject):
         stamp = time.time_ns() - RECENT
         return {
             "favorites": bool(row["favorite"]), "duplicates": row["copies"] > 1,
-            "videos": row["video"],
+            "videos": row["video"], "static": not row["video"],
             "excluded": bool(row["hidden"]), "added": row["added"] >= stamp,
             "applied": row["applied"] >= stamp,
         }.get(self.view, True)

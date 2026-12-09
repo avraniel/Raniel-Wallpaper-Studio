@@ -7,6 +7,7 @@ Item {
     readonly property var studio: deck.studio
     readonly property string mode: deck.mode
     readonly property int rowStep: mode === "grid" && presentation.item ? presentation.item.columns : 1
+    readonly property alias presentationItem: presentation.item
     property bool islandOpen: false
     readonly property bool compact: deck.Window.window.configuring
     readonly property color panel: deck.Window.window.glass
@@ -31,6 +32,9 @@ Item {
             case "edge": return edge
             case "hex": return honeycomb
             case "cinema": return cinema
+            case "radial": return radial
+            case "floating":
+            case "cinematic": return animated
             case "island": return island
             default: return rail
             }
@@ -95,6 +99,70 @@ Item {
                     Behavior on scale {
                         enabled: strip.dock && !studio.options.reduced
                         NumberAnimation { duration: 155; easing.type: Easing.OutCubic }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: radial
+        RadialFan { deck: layouts.deck }
+    }
+
+    Component {
+        id: animated
+        Item {
+            id: stage
+            readonly property bool cinema: layouts.mode === "cinematic"
+            readonly property int capacity: Math.min(17, studio.count)
+            readonly property real sides: Math.min((capacity - 1) / 2, (studio.options.visibleCount - 1) / 2)
+            readonly property real entrance: layouts.deck.Window.window.visible ? 1 : 0
+            readonly property real thumbWidth: Math.min(112, (width - 20) / Math.max(3, studio.options.visibleCount + 5))
+            clip: cinema
+
+            Panel {
+                anchors.fill: parent
+                anchors.margins: stage.cinema ? 0 : 14
+                visible: stage.cinema
+            }
+
+            Repeater {
+                model: stage.capacity
+                WallpaperTile {
+                    id: card
+                    required property int index
+                    deck: layouts.deck
+                    position: index + stage.capacity * Math.floor((deck.cursorPosition - index) / stage.capacity + .5)
+                    readonly property real offset: position - deck.cursorPosition
+                    readonly property real distance: Math.abs(offset)
+                    readonly property real expansion: focusAmount * phase
+                    property real phase: stage.entrance
+                    focusAmount: Math.max(0, 1 - distance)
+                    activePreview: visible || distance <= stage.sides + 2
+                    width: stage.cinema ? stage.thumbWidth + (stage.width - stage.thumbWidth) * expansion :
+                        Math.min(stage.width * .34, stage.height * 1.10)
+                    height: stage.cinema ? stage.thumbWidth * .6 + (stage.height - stage.thumbWidth * .6) * expansion :
+                        width * .59
+                    scale: stage.cinema ? 1 : Math.max(.54, 1 - .13 * distance)
+                    x: stage.width / 2 - width / 2 + phase * (stage.cinema ? offset * (stage.thumbWidth + 10) : offset * width * .57)
+                    y: stage.cinema ? (1 - expansion) * (stage.height - stage.thumbWidth * .6 - 20) :
+                        (stage.height - height) / 2 + Math.min(distance, 5) * 11 + (1 - phase) * 22
+                    z: stage.cinema ? (focusAmount > .99 ? 0 : 1 + focusAmount) : 20 - distance
+                    visible: distance < stage.sides + .85
+                    opacity: phase * Math.max(0, Math.min(1, (stage.sides + .85 - distance) / .85)) *
+                        (stage.cinema ? 1 : Math.max(.45, 1 - distance * .15))
+                    transform: Rotation {
+                        origin.x: card.width / 2
+                        origin.y: card.height / 2
+                        axis.y: 1
+                        axis.z: 0
+                        angle: !stage.cinema && studio.options.perspective ?
+                            -Math.max(-1, Math.min(1, card.offset)) * 29 : 0
+                    }
+                    Behavior on phase {
+                        enabled: !studio.options.reduced
+                        NumberAnimation { duration: studio.options.duration; easing.type: Easing.OutCubic }
                     }
                 }
             }

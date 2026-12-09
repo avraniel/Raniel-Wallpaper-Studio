@@ -1,13 +1,50 @@
-# Video wallpaper preview
+# Phase 5.2 Radial Fan and Recycle Bin verification
+
+Exit the old copy from the tray and run:
+
+```powershell
+& 'C:\Projects\wallpaper\phase5-radial-recycle\RanielWallpaperStudio\RanielWallpaperStudio.exe'
+```
+
+- Open **F2 → Radial Fan**, then close Picker Studio. Confirm the seams meet on the right edge, and that keyboard and mouse selection move the seams. Confirm Enter expands the selected image wedge and applies the wallpaper.
+- Select an expendable imported image and click the Recycle Bin button. Cancel once to verify the file remains, then confirm and check that the picker updates and Windows lists the file in the Recycle Bin.
+
+# Phase 5.2 picker verification
+
+Exit the old copy from the tray, then run:
+
+```powershell
+& 'C:\Projects\wallpaper\phase5-picker-styles\RanielWallpaperStudio\RanielWallpaperStudio.exe'
+```
+
+- In the picker toolbar, switch between **All types**, **Static** and **Video** with a mixed library. On compact layouts or when the toolbar is hidden, press **Ctrl+F** to reach the type filter.
+- Press **F2** and choose Radial Fan, Expanding Accordion, Floating Carousel and Cinematic Fullscreen. Close the studio controls to test each layout at its normal size. Navigate by mouse, wheel and keyboard. Try rapid direction changes and Reduced motion.
+- Check empty results, a single wallpaper, and a library larger than the visible card count. Verify that applying from a new layout still changes the desktop and returns focus to it.
+
+# Phase 5.1 transition verification
+
+Close the existing copy from the tray, then run:
+
+```powershell
+Set-Location C:\Projects\wallpaper\Raniel-Wallpaper-Studio
+..\phase5-foundation-fixes\RanielWallpaperStudio\RanielWallpaperStudio.exe --library
+```
+
+- Import a folder with two distinct static wallpapers. Set Windows’ desktop background to **Picture → Fill**. Open the picker and go to **F2 → Controls**. Test Instant, Smooth Crossfade, Slide and Push, Diagonal Wipe, Circular Reveal and Cinematic Zoom. Check start and end frames for gaps or flashes.
+- Check **All displays** and one display at a time, including mismatched resolutions and DPI. Apply rapidly from the Library. The final request should win. Test 1080p, 1440p and 4K images and test a different Windows background fit mode for instant fallback.
+- Verify that icons remain clickable, desktop right-click and Win+D work, and hotplug or restarting Explorer leaves the static or latest wallpaper visible. Try missing files, Reduced motion, and switching to and from video.
+- On the RX 580, record frame pacing and CPU/GPU/memory use before, during and after a 1-second transition. Studio logs elapsed animation time and Qt-presented frames per display to the existing log. The managed tests can exercise Qt rendering and simulated Windows placement but do not establish RX 580 performance.
+
+# Video wallpaper verification
 
 Exit the old copy from the tray, then run:
 
 ```powershell
 Set-Location C:\Projects\wallpaper\Raniel-Wallpaper-Studio
-.\dist\video-preview\RanielWallpaperStudio\RanielWallpaperStudio.exe --library --folder .\tests\fixtures
+..\phase5-foundation-fixes\RanielWallpaperStudio\RanielWallpaperStudio.exe --library --folder .\tests\fixtures
 ```
 
-Open **Videos**, select an MP4 or WebM, and apply it. Confirm desktop icons stay visible and clickable, playback loops silently, and the picker closes after the first frame when applying from the picker. Try your own 1080p video for an ordinary playback test. Check fullscreen pause and resume on the same display and battery pause on a laptop. Use **Stop video wallpaper** to verify the static background returns. Try applying to a second display if available.
+Open **Video wallpapers**, select an MP4 or WebM, and apply with **All displays** selected. Confirm the same clip plays on both monitors, then select Display 2 and apply again. Check that the **Static wallpapers** view contains only images. Confirm desktop icons stay visible and clickable, playback loops silently, and the picker closes after the first frame when applying from the picker. Try your own 1080p video for an ordinary playback test. Check fullscreen pause and resume with a single display selected and battery pause on a laptop. Use **Stop video wallpaper** to verify the static background returns. Try applying to a second display if available.
 
 The included tiny red MP4 and blue WebM are synthetic decoder fixtures. Tests exercise real thumbnail decoding and muted playback with a simulated desktop host. Actual Explorer placement, screen DPI behavior and GPU usage require interactive review.
 
