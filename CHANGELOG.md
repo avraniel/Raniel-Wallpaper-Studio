@@ -1,5 +1,10 @@
 # Changelog
 
+## Daily downloads
+
+- Show a tray notification when automatic wallpaper downloads start or resume.
+- Add individual Add and Remove controls with an explicit save for daily keywords.
+
 ## Phase 5.2 picker refinements
 
 - Added an edge-aligned circular Radial Fan dial with the selected wallpaper number and filtered total.

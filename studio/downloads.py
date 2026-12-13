@@ -93,6 +93,7 @@ class Downloads(QObject):
         self.outcomes = Counter()
         self.cancel_event = None
         self.daily_running = False
+        self.announced_daily = set()
         self.daily_cancel = Event()
         self.search_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wallhaven-search")
         self.transfer_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wallhaven-download")
@@ -367,6 +368,9 @@ class Downloads(QObject):
         self.updateActivity(id=item["id"], received=0, total=0, message="", cancelling=False)
         self.setJob(self.current, "Downloading")
         self.refreshQueue()
+        if item["day"] and item["day"] not in self.announced_daily:
+            self.announced_daily.add(item["day"])
+            self.notificationRequested.emit("Downloading new wallpapers from Wallhaven…", False)
         maximum = self.preferences["megabytes"] * 1024 * 1024
         self.transfer_worker.submit(self.transfer, dict(item, limit=maximum), self.cancel_event)
 

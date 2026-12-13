@@ -7,6 +7,16 @@ ScrollView {
     required property var downloads
     contentWidth: availableWidth
     clip: true
+    property var dailyKeywords: downloads.preferences.keywords.split("\n").filter(value => value.trim())
+
+    function addKeyword() {
+        const value = newKeyword.text.trim()
+        if (!value || dailyKeywords.length >= 12 ||
+                dailyKeywords.some(keyword => keyword.toLowerCase() === value.toLowerCase()))
+            return
+        dailyKeywords = dailyKeywords.concat([value])
+        newKeyword.clear()
+    }
 
     ColumnLayout {
         width: parent.width
@@ -39,18 +49,48 @@ ScrollView {
             Label { text: "Max MB per file"; color: "#f8edf1" }
             SpinBox { id: size; from: 1; to: 200; value: pane.downloads.preferences.megabytes; editable: true }
         }
-        Label { text: "Daily keywords (one per line)"; color: "#f8edf1" }
-        TextArea {
-            id: keywords
+        Label { text: "Daily keywords"; color: "#f8edf1" }
+        RowLayout {
             Layout.fillWidth: true
-            Layout.minimumHeight: 115
-            text: pane.downloads.preferences.keywords
-            selectByMouse: true
-            background: Rectangle { radius: 8; color: "#22171e"; border.color: "#573843" }
+            TextField {
+                id: newKeyword
+                Layout.fillWidth: true
+                placeholderText: "Add a search keyword"
+                maximumLength: 120
+                onAccepted: pane.addKeyword()
+            }
+            Button {
+                text: "Add"
+                enabled: pane.dailyKeywords.length < 12 && !!newKeyword.text.trim()
+                onClicked: pane.addKeyword()
+            }
+        }
+        Repeater {
+            model: pane.dailyKeywords
+            RowLayout {
+                required property int index
+                required property string modelData
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    text: parent.modelData
+                    color: "#f8edf1"
+                    wrapMode: Text.Wrap
+                }
+                Button {
+                    Accessible.name: "Remove " + parent.modelData
+                    text: "Remove"
+                    onClicked: {
+                        const position = parent.index
+                        pane.dailyKeywords = pane.dailyKeywords.filter((_, index) => index !== position)
+                    }
+                }
+            }
         }
         Button {
-            text: "Save download settings"
-            onClicked: pane.downloads.savePreferences(daily.checked, quota.value, batch.value, size.value, keywords.text)
+            text: "Save download settings and keywords"
+            onClicked: pane.downloads.savePreferences(daily.checked, quota.value, batch.value, size.value,
+                                                     pane.dailyKeywords.join("\n"))
         }
         Label {
             text: pane.downloads.preferences.hasKey ? "Wallhaven API key saved" : "Wallhaven API key (optional)"

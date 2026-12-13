@@ -186,6 +186,8 @@ class DownloadTests(unittest.TestCase):
                 window.setProperty("page", "settings")
                 downloader.savePreferences(True, 1, 24, 50, "Alpha\nBeta")
                 self.assertTrue(wait_for(lambda: bool(settings.value("lastDailyDownload", ""))))
+                self.assertEqual(settings.value("downloadKeywords"), "Alpha\nBeta")
+                self.assertEqual(notifications.count(("Downloading new wallpapers from Wallhaven…", False)), 1)
                 with downloader.db.connect() as db:
                     self.assertEqual(db.execute("SELECT COUNT(*) FROM wallhaven_queue WHERE day!=''").fetchone()[0], 1)
                 before = len(requests)
