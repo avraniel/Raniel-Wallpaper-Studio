@@ -170,6 +170,23 @@ class VideoTests(unittest.TestCase):
                 video.check()
                 self.assertFalse(studio.videoActive)
                 self.assertIn("Explorer", studio.message)
+                self.assertEqual(studio.settings.value("activeVideoPath"), str(path))
+                self.assertEqual(studio.settings.value("activeVideoMonitor"), "second")
+                studio.setMonitor(0)
+                studio.close()
+                QTest.qWait(250)
+                studio = Studio(QSettings(str(home / "settings.ini"), QSettings.IniFormat), TestDesktop())
+                resumed = []
+                studio.wallpaperApplied.connect(resumed.append)
+                with patch("studio.video_playback.DesktopSurface", return_value=TestSurface()):
+                    studio.restoreVideo()
+                self.assertTrue(wait_for(lambda: studio._video.presented), studio.message)
+                self.assertEqual([bounds for _, _, bounds in studio._video.views], [(-320, 0, 0, 240)])
+                self.assertEqual(resumed, [])
+                studio.stopVideo()
+                self.assertFalse(studio.settings.contains("activeVideoPath"))
+                studio.restoreVideo()
+                self.assertFalse(studio.videoActive)
             finally:
                 studio.close()
                 QTest.qWait(250)

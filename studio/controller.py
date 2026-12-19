@@ -74,6 +74,11 @@ class Studio(QObject):
         self._island_drag = None
         self._video = None
         self._hide_after_video = False
+        self._video_monitor = ""
+        self._restoring_video = False
+        self._video_restore_attempts = 0
+        self._video_restore_timer = QTimer(self, singleShot=True, interval=3000)
+        self._video_restore_timer.timeout.connect(self.restoreVideo)
         self._transitions = None
 
         self.message_timer = QTimer(self, singleShot=True, interval=4400)
@@ -474,7 +479,8 @@ class Studio(QObject):
         if self._transitions:
             self._transitions.cancel()
         if path.suffix.casefold() in VIDEO_FORMATS:
-            return self.startVideo(path)
+            self._video_restore_timer.stop()
+            return self.startVideo(path, self._monitor_id)
         monitor = self._monitor_id or None
         effect = self._options["wallpaperTransition"]
         if (effect and not self._options["reduced"] and not self.videoActive and self._transitions
@@ -502,8 +508,22 @@ class Studio(QObject):
         if self._options["appliedNotice"]:
             self.wallpaperApplied.emit(path.stem)
 
-    def startVideo(self, path):
+    def restoreVideo(self):
+        stored = self.settings.value("activeVideoPath", "", type=str)
+        if not stored or not self.desktop:
+            return
+        path = Path(stored)
+        if path.suffix.casefold() not in VIDEO_FORMATS or not path.is_file():
+            return
+        monitor = self.settings.value("activeVideoMonitor", "", type=str)
+        self._video_restore_attempts += 1
+        if not self.startVideo(path, monitor, restoring=True) and self._video_restore_attempts < 5:
+            self._video_restore_timer.start()
+
+    def startVideo(self, path, monitor, *, restoring=False):
         self._hide_after_video = False
+        self._video_monitor = monitor
+        self._restoring_video = restoring
         try:
             if self._video is None:
                 self._video = VideoWallpaper(lambda: self._options, self)
@@ -512,7 +532,7 @@ class Studio(QObject):
                 self._video.changed.connect(self.videoChanged.emit)
             monitors = self.desktop.monitors()
             targets = [item.rectangle for item in monitors
-                       if not self._monitor_id or item.device_id == self._monitor_id]
+                       if not monitor or item.device_id == monitor]
             if not targets:
                 raise OSError("Choose a connected display and try again.")
             self._video.start(path, targets)
@@ -526,7 +546,14 @@ class Studio(QObject):
 
     @Slot(str)
     def videoStarted(self, path):
-        self.markWallpaperApplied(Path(path))
+        if self._restoring_video:
+            self.showMessage("")
+        else:
+            self.settings.setValue("activeVideoPath", path)
+            self.settings.setValue("activeVideoMonitor", self._video_monitor)
+            self.settings.sync()
+            self.markWallpaperApplied(Path(path))
+        self._restoring_video = False
         if self._hide_after_video and self.window:
             self.window.hide()
         self._hide_after_video = False
@@ -540,6 +567,14 @@ class Studio(QObject):
 
     @Slot()
     def stopVideo(self):
+        self._video_restore_timer.stop()
+        if self.settings.contains("activeVideoPath"):
+            self.settings.remove("activeVideoPath")
+            self.settings.remove("activeVideoMonitor")
+            self.settings.sync()
+        self._stopVideoPlayback()
+
+    def _stopVideoPlayback(self):
         self._hide_after_video = False
         if self._video:
             self._video.stop()
@@ -656,7 +691,8 @@ class Studio(QObject):
     def close(self):
         if self._transitions:
             self._transitions.cancel()
-        self.stopVideo()
+        self._video_restore_timer.stop()
+        self._stopVideoPlayback()
         self._downloads.close()
         self._library.close()
         self.saveOptions()

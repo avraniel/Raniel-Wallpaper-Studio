@@ -110,6 +110,7 @@ def main():
     if QSystemTrayIcon.isSystemTrayAvailable():
         tray.show()
 
+    studio.restoreVideo()
     if arguments.folder:
         studio.load(arguments.folder)
     else:

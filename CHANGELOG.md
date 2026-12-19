@@ -1,5 +1,10 @@
 # Changelog
 
+## Video wallpaper on startup
+
+- Restore the last successfully played video and its display selection when Studio starts.
+- Clear the saved video when stopping playback or applying a static wallpaper.
+
 ## Daily downloads
 
 - Show a tray notification when automatic wallpaper downloads start or resume.

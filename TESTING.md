@@ -1,3 +1,9 @@
+# Video wallpaper startup verification
+
+- Point the Windows Startup shortcut to the video-restore build with the `--background` argument. Exit the old copy, open the new build, and apply a video. Restart Windows and verify muted playback resumes on the last applied display selection.
+- Stop the video from the tray or apply a static wallpaper, then relaunch Studio and verify the video stays stopped.
+- Move an expendable saved video while Studio is closed, then launch Studio. Verify the native desktop background stays visible and the picker still opens.
+
 # Phase 5.2 Radial Fan and Recycle Bin verification
 
 Exit the old copy from the tray and run:
